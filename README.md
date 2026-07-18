@@ -1,60 +1,95 @@
-# Jarvis — Voice Assistant 🎙️
+# Jarvis V2 — Voice Assistant 🎙️
 
-A Python voice assistant that listens for a wake word and responds to voice commands — opens websites, plays music, fetches news, and can be shut down with a spoken command.
+A modular Python voice assistant with offline text-to-speech, AI integration, live weather, persistent task management, news, jokes, and a command parser — built as a complete redesign of V1.
+
+**V1 was about understanding a voice assistant. V2 was about designing one.**
 
 ---
 
-## Origin
+## What's New in V2
 
-This project started from CodeWithHarry's Python course, where I learned the core architecture: speech recognition, wake word detection, browser automation, and offline text-to-speech. I'm not presenting the tutorial as entirely my own work — the base structure and concepts came from there. What follows is what I built on top of it once I understood how it worked.
+V1 followed the tutorial architecture and improved parts of it. V2 introduced new architecture, new modules, new APIs, new persistence, and design decisions that had nothing to do with the original tutorial.
+
+- **Text-to-speech** — replaced `pyttsx3` (worked inconsistently after the first interaction) with Piper, a fully offline TTS engine that synthesizes WAV files and plays them with `winsound`
+- **AI integration** — added Google Gemini as a fallback for any command that nothing else handles
+- **Task management** — new JSON-based persistent to-do system with add, remove, complete, and show commands, creation and completion timestamps
+- **Weather** — new OpenWeatherMap integration with stop-word removal to extract city name from natural speech
+- **Time and date** — new `datetime` commands with natural speech formatting (no leading zeros, handles "00 minutes" edge case)
+- **Jokes** — new `pyjokes` integration
+- **News** — V1 printed headlines directly; V2 returns them as a list and speaks each one through the TTS engine
+- **Command routing** — V1 handled everything in one file with chained if/elif; V2 has a dedicated `commands.py` and a `parser.py` for intent detection
+- **Return values** — V1 functions printed output directly; V2 functions return messages and `commands.py` decides what to speak or log
 
 ---
 
 ## How to Use
 
 ```bash
+pip install -r requirements.txt
 python main.py
 ```
 
-Say **"Jarvis"** to wake it up, then give a command:
+Before running, configure your own API keys:
 
-- `open <site name>` — Opens a website (Google, YouTube, GitHub, LeetCode, etc.)
-- `play <song name>` — Plays a song from the music library.
-- `news` — Fetches and displays the top 5 news headlines.
-  - Create a free API key from **NewsAPI**.
-  - Replace `"API_KEY"` in `news.py` with your own API key.
-- `sleep` — Shuts the assistant down.
+- Google Gemini
+- OpenWeatherMap
+- NewsAPI
 
----
+Jarvis also requires the **Piper Ryan High** voice model. Place both the `.onnx` and `.onnx.json` model files in the project directory before starting the assistant.
 
-## What Came From the Tutorial
+Say **"Jarvis"** to wake it up, then give a command. Built-in commands execute first — AI only handles commands that don't match any built-in functionality.
 
-- Overall voice assistant architecture (listen → recognize → process command)
-- Speech recognition using `SpeechRecognition`
-- Wake word detection ("Jarvis")
-- Basic browser automation for opening sites
-- `pyttsx3` for offline text-to-speech
-- Initial idea of integrating an API (News API)
+## Voice Model
 
----
+Jarvis uses the **Piper TTS** voice `en_US-ryan-high`.
 
-## What I Changed or Added
+The actual model file (`en_US-ryan-high.onnx`) is **not included** in this repository because GitHub has a 100 MB file size limit.
 
-**Modularized the project** — split data out of `main.py` into separate files: `musiclibrary.py`, `siteslibrary.py`, and `news.py`. Keeps the main file focused on logic, not data.
+### Setup
 
-**Fixed multi-word command parsing** — the tutorial version only read the second word of a command, so `open google` worked but `open chat gpt` didn't. I changed the parser to join everything after the command word:
+1. Download the `en_US-ryan-high.onnx` model from the official Piper voices repository.
+2. Place it in the `voices` folder:
 
-```python
-site = " ".join(C.split()[1:])
+```text
+voices/
+├── en_US-ryan-high.onnx
+├── en_US-ryan-high.onnx.json
 ```
 
-This means any multi-word site or song name works without writing a separate `if` for each one. This parser was designed after noticing the limitation of extracting only the second word from a spoken command.
+After that, Jarvis will work normally.
 
-**Added validation** — instead of crashing when a song or site isn't in the library, the program checks first and prints a message ("sorry, i dont know that site") instead of failing.
+**Commands:**
+- `open <site>` — opens a website
+- `play <query>` — plays the closest YouTube result via PyWhatKit
+- `news` — reads today's top 5 headlines
+- `joke` — tells a random joke
+- `current time` — speaks the current time
+- `today's date` — speaks today's date
+- `weather in <city>` — fetches live weather from OpenWeatherMap
+- `add <task>` / `remind me to <task>` — adds a task
+- `show tasks` — reads all tasks and their status
+- `show task <name>` — checks a specific task
+- `delete <task>` — removes a task
+- `complete <task>` — marks a task as done with timestamp
+- `sleep` — shuts Jarvis down
+- Anything else → falls back to Gemini AI
 
-**Added a sleep command** — `processcommand()` returns `False` when it hears "sleep," which breaks the main loop and shuts the assistant down cleanly instead of requiring a manual interrupt.
+---
 
-**Added News API integration** — separate `news.py` module fetches and prints the top 5 headlines using the News API.
+## Project Structure
+
+| File | Purpose |
+|---|---|
+| `main.py` | Assistant loop, wake word detection, microphone input, AI fallback |
+| `commands.py` | Routes recognized commands to the right function |
+| `parser.py` | Intent detection using keyword matching against `INTENTS` dictionary |
+| `tts.py` | Piper offline TTS — synthesizes WAV, plays with `winsound` |
+| `ai.py` | Gemini API client — handles unknown commands |
+| `weather.py` | OpenWeatherMap API — fetches temperature and description |
+| `to_do.py` | Full task manager — add, remove, complete, show, timestamps |
+| `news.py` | NewsAPI — returns top 5 headlines as a list |
+| `jokes.py` | `pyjokes` wrapper — returns a random neutral joke |
+| `siteslibrary.py` | Dictionary of site names to URLs |
 
 ---
 
@@ -62,49 +97,99 @@ This means any multi-word site or song name works without writing a separate `if
 
 | Concept | Where |
 |---|---|
-| Speech recognition | `sr.Recognizer()`, `recognize_google()` |
-| Modular imports | `musiclibrary`, `siteslibrary`, `news` as separate files |
-| String parsing | Splitting and rejoining command text for multi-word matching |
-| Dictionary lookups | Matching spoken site/song names to URLs |
-| `try/except` | Wraps the listen-and-process loop so one bad input doesn't crash the assistant |
-| API requests | `requests.get()` to the News API, parsing JSON response |
-| `if __name__ == "__main__"` | Keeps the file importable as a module without auto-running |
+| Modular imports | Every feature in its own file, `commands.py` imports all |
+| `return` vs `print` | Functions return messages; `commands.py` decides what to speak |
+| JSON persistence | `tasks.json` — tasks survive after closing Jarvis |
+| REST API integration | Gemini, OpenWeatherMap, NewsAPI |
+| Intent detection | `parse()` matches command text against `INTENTS` keyword dictionary |
+| Stop-word removal | `WEATHER_WORDS` list strips filler words to extract city name |
+| `datetime` formatting | `strftime` with manual cleanup for natural speech (no leading zeros, "00 minutes" edge case) |
+| `try/except` | File handling in `to_do.py`, API calls in `weather.py` |
+| Offline TTS | Piper loads ONNX model, synthesizes WAV, plays with `winsound` |
+| Tuple return values | `processcommand()` returns `(keep_running, handled)` — two pieces of state in one return |
+
+---
+
+## Design Decisions
+
+**Built-in commands execute before AI.**
+Gemini cannot reliably answer "what time is it" or "what's the weather" because it doesn't guarantee live internet access. Dedicated API calls handle time, weather, and news. Gemini only gets commands that nothing else could handle.
+
+**Tasks stored in JSON, not memory.**
+Tasks persist after closing Jarvis. A dictionary in RAM would reset every session.
+
+**Functions return messages instead of printing.**
+`to_do.py` functions return strings like `"task added"`. `commands.py` calls `speak()` on the result. This keeps data logic separate from output logic — the function doesn't need to know whether its result will be spoken, printed, or logged.
+
+**Each feature gets its own module.**
+`main.py` only handles the assistant loop and microphone input. Everything else lives in its own file. This made debugging significantly easier when multiple features were broken at the same time.
 
 ---
 
 ## What I Learned
 
-- How to break a single growing file into modules once it gets data-heavy — `main.py` stayed readable because the data moved out of it
-- Why parsing only the second word of a command is a fragile pattern — joining the remaining words is more general and scales without extra `if` statements
-- Validating before acting (checking a dictionary key exists) is better than letting the program crash and catching the exception after the fact
-- Working with a real third-party API for the first time — handling the response, parsing JSON, and extracting just the fields I need
+- The difference between printing inside a function and returning a value — and why returning is almost always the right choice once a project has more than one output path
+- How REST APIs work — request, response, JSON parsing, extracting specific fields
+- JSON as persistent storage — reading, updating, and writing back without losing data
+- Offline speech synthesis — loading an ONNX model, synthesizing WAV audio, playing it with `winsound`
+- Prompt engineering for a voice context — instructing Gemini to avoid markdown, bullet points, and bold text since the output gets spoken, not displayed
+- Stop-word removal as a parsing technique — stripping filler words from "what's the weather in Nashik" to extract just the city name
+- `strftime` formatting quirks — leading zeros, "00 minutes" sounding unnatural in speech, 12-hour vs 24-hour formatting
+- Debugging a multi-module project where the bug could be in any of ten files — learning to isolate by module rather than reading everything at once
 
 ---
 
-## Known Issue
+## Known Limitations
 
-`pyttsx3` speaks correctly on the first interaction but becomes unreliable on later calls, despite debugging. Rather than swap it out mid-version, I kept the tutorial's implementation for V1 and I'm documenting the issue here instead of hiding it. Planning to replace it with a more reliable solution in V2.
+- **Parser uses keyword matching** — fuzzy matching would be more reliable overall
+- **Speech recognition accuracy** depends on microphone quality and Google's recognition service
+- **Weather parsing is simple** — stop-word removal works for clean input but fails on unusual phrasing
+- **API keys stored directly in files** — should be moved to environment variables or a config file
+- **JSON loading and saving is repeated** across multiple functions in `to_do.py` — should be helper functions
+- **Piper pronunciation quirks** — numbers like "00" are spoken as "zero zero" rather than naturally
 
 ---
 
-## Planned Future Updates (V2)
+## Planned Improvements (V3)
 
-- A more reliable text-to-speech solution
-- AI integration (exploring free, self-hosted, or affordable alternatives as I continue learning about AI APIs)
-- Weather, date, and time commands
-- Quotes and jokes
-- Better, more flexible command parsing
-- Smarter search functionality
-- More API integrations as I learn
+- Move API keys to environment variables or a config file
+- Helper functions to reduce repeated JSON read/write in `to_do.py`
+- Fuzzy matching for the parser
+- Better error handling for failed API requests
+- Logging system
+- Cleaner architecture
+
+---
+
+## APIs Used
+
+- Google Gemini — AI fallback for unknown commands
+- OpenWeatherMap — live weather data
+- NewsAPI — top headlines
 
 ---
 
 ## Development Notes
 
-Started from a tutorial, not from scratch. My focus was on understanding how each piece works, then improving the parts I could — the multi-word parser, modular file structure, input validation, and the sleep command are my own additions on top of the tutorial base. Used Claude and ChatGPT for concept explanations — not for writing the code.
+Unlike V1, V2 was not built by following a tutorial. New modules, architecture, APIs, and features were designed and implemented incrementally while learning Python. The JSON task system, command parser, Piper integration, and command routing architecture were built independently based on concepts learned throughout the project.
+
+Used Claude and ChatGPT primarily for concept explanations, debugging discussions, and design feedback rather than generating complete implementations.
 
 ---
 
 ## Status
 
-✅ Version 1 complete — first voice assistant project, building toward an MS in AI/ML (Germany, 2027 intake).
+✅ Version 2 Complete
+
+Current Features:
+
+- Offline Voice Assistant
+- Google Gemini Integration
+- Offline Piper Text-to-Speech
+- Weather
+- News
+- Jokes
+- Time & Date
+- Persistent JSON To-Do Manager
+
+Next milestone: **Jarvis V3**
